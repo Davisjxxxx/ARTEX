@@ -72,3 +72,54 @@ Standing authorization allows repeated low-impact integrity checks on enrolled t
 Non-discretionary boundaries remain independently enforced: destination ownership/scope, separation of unrelated systems and production secrets, auditability, resource containment, and fail-closed behavior on malformed or unverifiable authorization. An owner approval changes policy through the authenticated control plane; it does not bypass enforcement or grant an agent unrestricted execution. Agents cannot elevate their own authority. During a gateway outage, do not silently bypass it; retain separately scoped manual operator diagnostics with their own explicit limits.
 
 Acceptance requires URL-only onboarding without any GitHub integration, repeated checks under standing authorization, owner-approved scope changes, rejection of agent self-elevation and expired approvals, revocation, verifiable audit events, and truthful coverage gaps for unavailable source or deployment evidence. These are design requirements, not implemented IAM or runtime guarantees.
+
+## S02 local operator milestone — implemented
+
+This section supersedes the earlier prototype-only description for the local operator workflow. The upstream ARTEX runtime remains unmodified and unqualified. This is a local, human-invoked integrity observation component, not a full penetration-testing platform.
+
+### Implemented
+
+- URL-only project enrollment with an explicit owner acknowledgment and a non-sensitive authorization reference; no GitHub, source access, or deployment identifier required.
+- Time-limited self-attested enrollment records, renewal and revocation, revision history, and local SQLite storage. An enrollment is not independently verified ownership or a Cortex authorization.
+- A manually invoked, one-request HTTPS HEAD observation for the registered endpoint. The wrapper uses the fixed diagnostic program, no shell, a 15-second child-process timeout, and no redirects or credentials. The local enrollment must be active at the precheck. The start event is committed before the request. If enrollment changes during the operation, the result is retained but marked HOLD.
+- Strict, bounded observation import, project/URL binding, separate deployment labels, owner-selected baseline, change comparison, observation history, and local event history.
+- Unknown or incomplete evidence is HOLD; an unchanged observation is NO_OBSERVED_CHANGE, not proof of integrity. The diagnostic never grants release approval or agent execution authority.
+
+### Operator workflow (Linux/WSL, Python 3)
+
+Run from the repository root. Use an exact public HTTPS URL only if you own it or are explicitly authorized to test it and its HEAD behavior is documented as side-effect-free. The URL below is illustrative and should be replaced with that endpoint; no example endpoint needs to be contacted to run unit tests.
+
+```sh
+python3 -m unittest discover -s safelab -p 'test_*.py' -v
+python3 -I safelab/gate.py
+python3 -I safelab/safelab.py
+
+python3 safelab/project_ledger.py register my-app https://app.example.com/health --reference owner-attestation --days 30 --owner-acknowledged
+python3 safelab/operator_check.py my-app --deployment first-observation --owner-acknowledged
+python3 safelab/project_ledger.py observations my-app
+# Replace the number below with the observation ID that you reviewed and selected.
+python3 safelab/project_ledger.py baseline my-app 1 --operator-selected
+python3 safelab/operator_check.py my-app --deployment later-observation --owner-acknowledged
+# Replace 2 with the later observation ID.
+python3 safelab/project_ledger.py compare my-app 2
+python3 safelab/project_ledger.py history my-app
+python3 safelab/project_ledger.py revoke my-app --reference owner-stop --owner-acknowledged
+```
+
+Local data defaults to ~/.local/share/artex-safelab. Do not put the ledger, real URLs, incident data, authorization records, or credentials in this public repository. Use a trusted local user and private state directory. The CLI can also import a bounded report from stdin using the record command; all imported evidence is unverified.
+
+### Verification and known limits
+
+Local verification on Python 3.13.5: 33 unittest methods passed (including the previous 16 and the new 17), plus a separate subprocess CLI smoke test for registration, import, baseline selection, comparison, observation retrieval, revocation, and event history. Tests use fabricated observations and mocked transport/child process calls. Eight Python source blobs matched the local tested files at commit 5adeaf1c462492941b17d5037fa6d3d130de78ec.
+
+The standalone URL checker and local operator route have not been exercised against a live target. DNS/TLS behavior, operating-system egress containment, resource bounds, and host isolation still require runtime qualification. The owner acknowledgment is self-attested, not real authentication or proof of ownership. The local database and audit history are not tamper-resistant against the local user or code running as that user. Imports can be replayed and their actual collection times are unverified. The comparison detects differences in observed status and header presence, not changes in header values, hidden application state, or full security posture. Revocation blocks a new local precheck and invalidates a result if changed during collection; it does not cancel an in-flight request or control the independent manual checker. There is no distributed concurrency limit, scheduler, remote service, authenticated project-testing capability, or Cortex integration.
+
+### CLI handoff priorities
+
+1. Reproduce the pinned Python regressions and review the branch diff. Independently review the local ledger, file permissions, interruption handling, result provenance, precheck-to-request race, and false-negative risk.
+2. Qualify the bounded manual HTTPS diagnostic on a disposable owned endpoint, including real certificate validation, timeout, DNS behavior, and no redirect following. Confirm the outcome is an observation rather than a security verdict.
+3. Review the actual available Cortex authorization contract and its current runtime evidence without altering protected evaluation material. Treat Cortex integration as a separate qualification step. A gateway must not be the sole network or execution isolation control.
+4. Build the authenticated owner control plane, URL ownership/scope verification, standing authorization lifecycle, actual cancellation and independent audit evidence. Prioritize non-destructive deployed-URL checks; retain explicit coverage limitations and isolated project replicas for deeper testing.
+5. Add validated header-policy assessment, authenticated read-only project-specific checks with designated test accounts, incident evidence intake, and a project dashboard. Keep source integration optional. Require independent safety acceptance before enabling automated routes.
+
+**Current release verdict: HOLD.** No production deployment or upstream engine execution is approved. Do not use this prototype as an unattended agent tool or make it available as a remote service.
