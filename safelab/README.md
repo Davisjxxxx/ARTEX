@@ -45,3 +45,18 @@ Preserve functional defensive testing and evidence collection against actual app
 5. S06: expand project coverage only after the prior gate passes; report untested surfaces and distinguish observed findings from unverified hypotheses.
 
 No integration, application runtime qualification, production deployment or upstream release is authorized by S01. Existing upstream code is unmodified. The eventual lab must support real project security testing, subject to verified containment and explicit authorization.
+
+## Live URL integrity and incident response
+
+Target requirements are not limited to isolated instances: explicitly owner-authorized deployed project URLs need low-impact integrity verification. Production incidents need evidence preservation, known-good deployment comparison, and separately approved read-only log and infrastructure access. Use an isolated deployed-code replica for invasive tests or destructive scenarios. A successful HTTP check alone never proves integrity.
+
+The manual prototype `url_check.py` accepts one exact public HTTPS URL on port 443, requires an operator authorization acknowledgment, validates DNS results and pins the connection address, verifies the server certificate and hostname, requests HEAD once, and reports HTTP status and the presence of five security headers. It follows no redirects and sends no credentials or request body; it retains no raw response headers or body. Results are OBSERVED_ONLY or HOLD, never a release approval. This is a standalone human-operated diagnostic, not a Cortex-authorized route or an autonomous agent tool. The acknowledgment is not independently verified ownership. Do not expose this module as a service or register it as an agent capability.
+
+```sh
+python3 -I safelab/url_check.py --url https://app.example.com/health --owner-authorized
+python3 -m unittest discover -s safelab -p test_url_check.py -v
+```
+
+Replace the illustrative URL only with a specific URL you own or are explicitly authorized to test. Prefer an endpoint documented as side-effect-free and compatible with HEAD. The prototype has seven passing local mocked-transport unit tests; both source files were verified against the committed Git blob hashes. Real DNS, TLS, egress isolation, total wall-clock bounds (DNS resolution and slow responses), and application behavior are not qualified. No live target was contacted. Header presence does not establish header correctness, and redirects are observations, not failures or further authorized destinations.
+
+Future integrity baselines must bind the project, deployment identifier, approved endpoint inventory, test-account scope, requirements version and timestamp. Compare current evidence with the known-good baseline and retain change history. Missing or unverifiable evidence produces HOLD. A separately qualified Cortex route must be required for automated execution; do not grant agents access to this standalone prototype. For incident response, preserve relevant evidence before making changes, and treat reports as triage rather than attribution.
