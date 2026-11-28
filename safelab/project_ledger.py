@@ -182,7 +182,7 @@ def set_baseline(db, key, number, now, confirmed):
         row = observation(db, key, number)
         payload = json.loads(row["report"])
         validate_report(payload, project["url"])
-        if payload["verdict"] != "OBSERVED_ONLY":
+        if payload["verdict"] != "OBSERVED_ONLY" or row["grant_state"] == "CHANGED_DURING_CHECK":
             raise ValueError("cannot select incomplete observation")
         db.execute("UPDATE projects SET baseline=? WHERE id=?", (number, key))
         audit(db, key, now, "BASELINE_SELECTED", {"old": project["baseline"], "new": number})
@@ -200,7 +200,8 @@ def compare(db, key, number):
     old, new = (json.loads(row["report"]) for row in (base, current))
     for payload in (old, new):
         validate_report(payload, project["url"])
-    if old["verdict"] != "OBSERVED_ONLY" or new["verdict"] != "OBSERVED_ONLY" or current["id"] <= base["id"]:
+    if (old["verdict"] != "OBSERVED_ONLY" or new["verdict"] != "OBSERVED_ONLY"
+            or current["id"] <= base["id"] or any(row["grant_state"] == "CHANGED_DURING_CHECK" for row in (base, current))):
         return result
     result.update(baseline_deployment=base["deployment"], observation_deployment=current["deployment"],
                   baseline_policy_revision=base["revision"], observation_policy_revision=current["revision"])
